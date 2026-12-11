@@ -633,6 +633,8 @@ const GestureTree: React.FC = () => {
     let handsInstance: any = null;
     let cameraInstance: any = null;
     let isMounted = true;
+    let visionReady = false;
+    let visionFailed = false;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const schedule = (callback: () => void, delay: number) => {
       const timer = setTimeout(() => {
@@ -683,6 +685,10 @@ const GestureTree: React.FC = () => {
 
             handsInstance.onResults((results: Results) => {
                 if (!isMounted) return;
+                if (!visionReady) {
+                  visionReady = true;
+                  setCameraStatus('ACTIVE');
+                }
 
                 if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
                     const landmarks = results.multiHandLandmarks[0];
@@ -934,17 +940,24 @@ const GestureTree: React.FC = () => {
           const CameraClass = getCamera();
           cameraInstance = new CameraClass(videoRef.current, {
                     onFrame: async () => {
-                        if (isMounted && handsInstance && videoRef.current) {
+                        if (isMounted && !visionFailed && handsInstance && videoRef.current) {
+                          try {
                             await handsInstance.send({ image: videoRef.current });
+                          } catch (error) {
+                            if (!isMounted) return;
+                            visionFailed = true;
+                            console.error(error);
+                            cameraInstance?.stop();
+                            setCameraStatus('ERROR');
+                            setErrorMessage('手势识别资源加载失败，请检查网络后重试。');
+                          }
                         }
                     },
                     width: 640,
             height: 480,
                 });
                 await cameraInstance.start();
-                if (isMounted) {
-                  setCameraStatus('ACTIVE');
-                } else {
+                if (!isMounted) {
                   cameraInstance.stop();
                 }
             }
