@@ -6,7 +6,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 // Bundle the pinned MediaPipe runtime and models with the website so a visitor
 // does not need a second CDN connection before using their camera.
-for (const name of ['hands', 'camera_utils']) {
+await rm(path.join(root, 'public', 'vendor', 'camera_utils'), { recursive: true, force: true });
+for (const name of ['hands']) {
   const source = path.join(root, 'node_modules', '@mediapipe', name);
   const destination = path.join(root, 'public', 'vendor', name);
   await rm(destination, { recursive: true, force: true });

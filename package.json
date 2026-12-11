@@ -9,10 +9,10 @@
     "preview": "vite preview",
     "predev": "node scripts/prepare-vendor.mjs",
     "prebuild": "node scripts/prepare-vendor.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@mediapipe/camera_utils": "0.3.1675466862",
     "@mediapipe/hands": "0.4.1675469240",
     "gsap": "^3.13.0",
     "react": "^18.3.1",

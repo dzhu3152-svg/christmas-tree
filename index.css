@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+.camera-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  z-index: 20;
+}
+
 /* Keep the original desktop composition; give the scene room on phones. */
 @media (max-width: 767px) {
   .tree-overlay { padding: 12px; }
@@ -35,7 +46,7 @@
   .gesture-guide > div > div:last-child > div { margin-top: 0; gap: 2px; }
   .gesture-guide > div > div:last-child > div:first-child { display: none; }
   .tree-status { flex-direction: row; justify-content: flex-end; align-items: center; }
-  .tree-status > div { padding: 6px 8px; font-size: 9px; white-space: nowrap; }
+  .tree-status > div, .tree-status > button { padding: 6px 8px; font-size: 9px; white-space: nowrap; }
   .christmas-greeting { top: 60px; }
   .christmas-greeting > div { font-size: clamp(20px, 5.5vw, 34px); line-height: 1.2; white-space: nowrap; }
 }

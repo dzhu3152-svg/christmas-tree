@@ -17,18 +17,8 @@ export interface HandsInterface {
   close: () => void;
 }
 
-export interface CameraInterface {
-  start: () => Promise<void>;
-  stop: () => void;
-}
-
 declare global {
   interface Window {
     Hands: new (config: { locateFile: (file: string) => string }) => HandsInterface;
-    Camera: new (
-      videoElement: HTMLVideoElement,
-      config: { onFrame: () => Promise<void>; width: number; height: number }
-    ) => CameraInterface;
-    CameraUtils?: any;
   }
 }

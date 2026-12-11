@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { gsap } from 'gsap';
 import { Landmark, Results } from '../types';
+import { createCameraController, describeCameraError, type CameraController, type CameraIssue } from '../lib/camera';
 
 const PARTICLE_COUNT = 5000;
 const TREE_HEIGHT = 25;
@@ -77,9 +78,12 @@ const GestureTree: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // UI States
-  const [cameraStatus, setCameraStatus] = useState<'LOADING' | 'ACTIVE' | 'ERROR'>('LOADING');
+  const [cameraStatus, setCameraStatus] = useState<'IDLE' | 'LOADING' | 'ACTIVE' | 'ERROR'>('IDLE');
+  const [cameraAttempt, setCameraAttempt] = useState(0);
+  const [cameraPanelDismissed, setCameraPanelDismissed] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<'camera' | 'model'>('camera');
   const [interactionState, setInteractionState] = useState<'IDLE' | 'PINCHING'>('IDLE');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cameraIssue, setCameraIssue] = useState<CameraIssue | null>(null);
   const [currentTheme, setCurrentTheme] = useState<string>('经典圣诞');
 
   // Logic Refs
@@ -113,6 +117,21 @@ const GestureTree: React.FC = () => {
   const targetExplodedRef = useRef<Float32Array | null>(null);
   const sizesRef = useRef<Float32Array | null>(null);
   const alphasRef = useRef<Float32Array | null>(null);
+
+  const enableCamera = () => {
+    setCameraIssue(null);
+    setCameraPanelDismissed(false);
+    setLoadingPhase('camera');
+    setCameraStatus('LOADING');
+    setCameraAttempt(attempt => attempt + 1);
+  };
+
+  const disableCamera = () => {
+    setCameraAttempt(0);
+    setCameraStatus('IDLE');
+    setCameraIssue(null);
+    setCameraPanelDismissed(true);
+  };
 
   // 1. Initialize Three.js with Post-Processing
   useEffect(() => {
@@ -630,8 +649,9 @@ const GestureTree: React.FC = () => {
 
   // 2. Initialize MediaPipe
   useEffect(() => {
+    if (cameraAttempt === 0) return;
     let handsInstance: any = null;
-    let cameraInstance: any = null;
+    let cameraInstance: CameraController | null = null;
     let isMounted = true;
     let visionReady = false;
     let visionFailed = false;
@@ -647,26 +667,15 @@ const GestureTree: React.FC = () => {
     const initCamera = async () => {
         try {
             let attempts = 0;
-        const getCamera = () => {
-          const win = window as any;
-          return (
-            win.Camera ||
-            win.CameraUtils?.Camera ||
-            (win.camera_utils && win.camera_utils.Camera) ||
-            null
-          );
-        };
-
-        while ((!window.Hands || !getCamera()) && attempts < 100) {
+        while (!window.Hands && attempts < 100 && isMounted) {
           await new Promise((r) => setTimeout(r, 50));
                 attempts++;
             }
 
             if (!isMounted) return;
 
-        const CameraClass = getCamera();
-        if (!window.Hands || !CameraClass) {
-          setErrorMessage('MediaPipe failed to load. Please check connection and refresh.');
+        if (!window.Hands) {
+          setCameraIssue({ title: '手势识别资源未加载', message: '请检查网络后刷新网页，再启用摄像头。' });
                 setCameraStatus('ERROR');
                 return;
             }
@@ -937,9 +946,7 @@ const GestureTree: React.FC = () => {
             });
 
             if (videoRef.current) {
-          const CameraClass = getCamera();
-          cameraInstance = new CameraClass(videoRef.current, {
-                    onFrame: async () => {
+          cameraInstance = createCameraController(videoRef.current, async () => {
                         if (isMounted && !visionFailed && handsInstance && videoRef.current) {
                           try {
                             await handsInstance.send({ image: videoRef.current });
@@ -949,23 +956,26 @@ const GestureTree: React.FC = () => {
                             console.error(error);
                             cameraInstance?.stop();
                             setCameraStatus('ERROR');
-                            setErrorMessage('手势识别资源加载失败，请检查网络后重试。');
+                            setCameraIssue({ title: '手势识别资源加载失败', message: '请检查网络后重试。摄像头已关闭，画面不会上传。' });
                           }
                         }
-                    },
-                    width: 640,
-            height: 480,
-                });
+                    }, (error) => {
+                      if (!isMounted) return;
+                      setCameraStatus('ERROR');
+                      setCameraIssue(describeCameraError(error));
+                    });
                 await cameraInstance.start();
                 if (!isMounted) {
                   cameraInstance.stop();
+                } else if (!visionReady) {
+                  setLoadingPhase('model');
                 }
             }
         } catch (e: any) {
             console.error(e);
             if (isMounted) {
                 setCameraStatus('ERROR');
-          setErrorMessage('Camera access denied. Please allow camera permissions.');
+          setCameraIssue(describeCameraError(e));
             }
         }
     };
@@ -977,8 +987,17 @@ const GestureTree: React.FC = () => {
         for (const timer of timers) clearTimeout(timer);
         if (cameraInstance) cameraInstance.stop();
         if (handsInstance) handsInstance.close();
+        gsap.killTweensOf(pinchStrengthRef);
+        isPinchingRef.current = false;
+        pinchStrengthRef.current = 0;
+        isSnowingRef.current = false;
+        if (snowParticlesRef.current) snowParticlesRef.current.visible = false;
+        wasOneFingerRef.current = false;
+        wasTwoFingersRef.current = false;
+        wasThreeFingersRef.current = false;
+        setInteractionState('IDLE');
     };
-  }, []);
+  }, [cameraAttempt]);
 
   return (
     <div className="relative w-full h-full bg-black">
@@ -1019,11 +1038,16 @@ const GestureTree: React.FC = () => {
             </div>
 
           <div className="tree-status flex flex-col gap-2 items-end">
-            <div
+            <button
+              type="button"
+              onClick={cameraStatus === 'ACTIVE' ? disableCamera : enableCamera}
+              disabled={cameraStatus === 'LOADING'}
+              aria-label={cameraStatus === 'ACTIVE' ? '关闭摄像头' : cameraStatus === 'ERROR' ? '重新检测摄像头' : '启用摄像头'}
+              title={cameraStatus === 'ACTIVE' ? '点击关闭摄像头' : '点击启用摄像头'}
               className={`
-                flex items-center gap-2 px-4 py-2 rounded-full border backdrop-blur-md font-bold text-xs tracking-wider shadow-lg
+                pointer-events-auto flex items-center gap-2 px-4 py-2 rounded-full border backdrop-blur-md font-bold text-xs tracking-wider shadow-lg disabled:cursor-wait
                 ${cameraStatus === 'ACTIVE' ? 'border-green-500/30 bg-green-900/30 text-green-400' : ''}
-                ${cameraStatus === 'LOADING' ? 'border-blue-500/30 bg-blue-900/30 text-blue-400' : ''}
+                ${cameraStatus === 'LOADING' || cameraStatus === 'IDLE' ? 'border-blue-500/30 bg-blue-900/30 text-blue-400' : ''}
                 ${cameraStatus === 'ERROR' ? 'border-red-500/30 bg-red-900/30 text-red-400' : ''}
               `}
             >
@@ -1032,7 +1056,7 @@ const GestureTree: React.FC = () => {
                   className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                     cameraStatus === 'ACTIVE'
                       ? 'bg-green-400'
-                      : cameraStatus === 'LOADING'
+                      : cameraStatus === 'LOADING' || cameraStatus === 'IDLE'
                       ? 'bg-blue-400'
                       : 'bg-red-400'
                   }`}
@@ -1041,18 +1065,20 @@ const GestureTree: React.FC = () => {
                   className={`relative inline-flex rounded-full h-3 w-3 ${
                     cameraStatus === 'ACTIVE'
                       ? 'bg-green-500'
-                      : cameraStatus === 'LOADING'
+                      : cameraStatus === 'LOADING' || cameraStatus === 'IDLE'
                       ? 'bg-blue-500'
                       : 'bg-red-500'
                   }`}
                 ></span>
                 </span>
-              {cameraStatus === 'LOADING'
-                ? 'INITIALIZING VISION...'
+              {cameraStatus === 'IDLE'
+                ? '启用摄像头'
+                : cameraStatus === 'LOADING'
+                ? loadingPhase === 'camera' ? '等待摄像头…' : '加载手势识别…'
                 : cameraStatus === 'ACTIVE'
                 ? 'VISION ACTIVE'
-                : 'VISION FAILED'}
-            </div>
+                : '重新检测摄像头'}
+            </button>
 
             <div className="px-4 py-2 rounded-full border border-purple-500/30 bg-purple-900/30 backdrop-blur-md font-bold text-xs tracking-wider shadow-lg text-purple-300">
               当前主题: {currentTheme}
@@ -1072,16 +1098,33 @@ const GestureTree: React.FC = () => {
              </div>
         </div>
 
-        {errorMessage && (
-            <div className="self-center bg-red-950/90 text-white p-6 rounded-xl border border-red-500 shadow-2xl pointer-events-auto max-w-md text-center">
-                <div className="text-4xl mb-2">⚠️</div>
-                <h3 className="font-bold text-lg mb-2">System Error</h3>
-                <p className="text-red-200 mb-4">{errorMessage}</p>
-                <button
-                    onClick={() => window.location.reload()}
-                    className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded transition-colors w-full font-bold"
-                >
-                    RETRY
+        {!cameraPanelDismissed && cameraStatus !== 'ACTIVE' && (
+            <div
+              className={`camera-panel pointer-events-auto text-center text-white p-6 rounded-2xl border shadow-2xl backdrop-blur-xl ${cameraIssue ? 'bg-red-950/90 border-red-500/60' : 'bg-black/85 border-yellow-200/20'}`}
+              role={cameraIssue ? 'alert' : 'region'}
+              aria-labelledby="camera-panel-title"
+              aria-live="polite"
+            >
+                <div className="text-4xl mb-3" aria-hidden="true">{cameraIssue ? '⚠️' : '✋'}</div>
+                <h2 id="camera-panel-title" className="font-bold text-xl mb-3">
+                  {cameraIssue?.title ?? (cameraStatus === 'LOADING' ? loadingPhase === 'camera' ? '正在启用摄像头' : '正在加载手势识别' : '启用手势控制')}
+                </h2>
+                <p className="text-sm leading-6 text-white/75 mb-5">
+                  {cameraIssue?.message ?? (cameraStatus === 'LOADING'
+                    ? loadingPhase === 'camera' ? '请在浏览器弹出的提示中允许摄像头。如果没有提示，请检查网站的摄像头权限。' : '摄像头已连接。首次打开需要下载识别资源，请稍等。'
+                    : '允许使用摄像头后，握拳成树、张手散开。摄像头画面只在你的浏览器内处理。')}
+                </p>
+                {cameraStatus !== 'LOADING' && (
+                  <button
+                    type="button"
+                    onClick={enableCamera}
+                    className="bg-yellow-300 hover:bg-yellow-200 text-black px-4 py-3 rounded-lg transition-colors w-full font-bold"
+                  >
+                    {cameraIssue ? '重新检测摄像头' : '启用摄像头'}
+                  </button>
+                )}
+                <button type="button" onClick={disableCamera} className="mt-3 px-4 py-2 text-sm text-white/70 hover:text-white">
+                  先看粒子
                 </button>
             </div>
         )}
