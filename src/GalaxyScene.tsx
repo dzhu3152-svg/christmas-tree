@@ -146,15 +146,25 @@ function createMaterials() {
   };
 }
 type Masters=ReturnType<typeof createMaterials>;
-function GoldPhotoOrb({index,texture,runtime,props,masters}:{index:number;texture:THREE.Texture;runtime:Runtime;props:SceneProps;masters:Masters}) {
-  const group=useRef<THREE.Group>(null), photo=useRef<THREE.MeshBasicMaterial>(null), frame=useRef<THREE.MeshBasicMaterial>(null), rim=useRef<THREE.MeshBasicMaterial>(null);
+function PhotoWindow({index,runtime}:{index:number;runtime:Runtime}) {
+  const texture=useTexture(PHOTO_PATHS[index],loaded=>{(Array.isArray(loaded)?loaded:[loaded]).forEach(t=>{t.colorSpace=THREE.SRGBColorSpace;});});
+  const photo=useRef<THREE.MeshBasicMaterial>(null), frame=useRef<THREE.MeshBasicMaterial>(null);
   const aspect=texture.image.width/texture.image.height, width=aspect>=1?1.43:1.43*aspect, height=aspect>=1?1.43/aspect:1.43;
+  useFrame(()=>{
+    if(photo.current)photo.current.opacity=runtime.emphasis[index];
+    if(frame.current)frame.current.opacity=runtime.emphasis[index];
+  });
+  return <>
+    <mesh position={[0,-.025,1.025]}><planeGeometry args={[width+.1,height+.15]}/><meshBasicMaterial ref={frame} color="#ffe5b6" transparent opacity={0} depthWrite={false} toneMapped={false}/></mesh>
+    <mesh position={[0,0,1.035]}><planeGeometry args={[width,height]}/><meshBasicMaterial ref={photo} map={texture} transparent opacity={0} depthWrite={false} toneMapped={false}/></mesh>
+  </>;
+}
+function GoldPhotoOrb({index,runtime,props,masters}:{index:number;runtime:Runtime;props:SceneProps;masters:Masters}) {
+  const group=useRef<THREE.Group>(null), rim=useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({camera},dt)=>{
     if(!group.current) return;
     const focus=runtime.emphasis[index];
     group.current.position.copy(runtime.centers[index]); group.current.quaternion.copy(camera.quaternion); group.current.scale.setScalar(runtime.scales[index]);
-    if(photo.current) photo.current.opacity=focus;
-    if(frame.current) frame.current.opacity=focus;
     if(rim.current) rim.current.opacity=THREE.MathUtils.damp(rim.current.opacity,props.hovered===index?.3:focus*.15,8,dt);
     // Move unselected ornaments behind the scene while inspecting a photo, retaining their formation.
     group.current.visible=runtime.focus<.98||focus>.01;
@@ -170,13 +180,11 @@ function GoldPhotoOrb({index,texture,runtime,props,masters}:{index:number;textur
     <mesh position={[0,1.04,0]} material={masters.cap}><cylinderGeometry args={[.19,.22,.15,16]}/></mesh>
     <mesh position={[0,1.25,0]} material={masters.cap}><torusGeometry args={[.13,.027,8,24]}/></mesh>
     <mesh scale={1.055}><sphereGeometry args={[1,24,16]}/><meshBasicMaterial ref={rim} color="#ffb6cc" side={THREE.BackSide} transparent opacity={0} depthWrite={false} toneMapped={false}/></mesh>
-    <mesh position={[0,-.025,1.025]}><planeGeometry args={[width+.1,height+.15]}/><meshBasicMaterial ref={frame} color="#ffe5b6" transparent opacity={0} depthWrite={false} toneMapped={false}/></mesh>
-    <mesh position={[0,0,1.035]}><planeGeometry args={[width,height]}/><meshBasicMaterial ref={photo} map={texture} transparent opacity={0} depthWrite={false} toneMapped={false}/></mesh>
+    <Suspense fallback={null}><PhotoWindow index={index} runtime={runtime}/></Suspense>
   </group>;
 }
 function PhotoOrbs({runtime,props,masters}:{runtime:Runtime;props:SceneProps;masters:Masters}) {
-  const textures=useTexture(PHOTO_PATHS,loaded=>{(Array.isArray(loaded)?loaded:[loaded]).forEach(t=>{t.colorSpace=THREE.SRGBColorSpace;});});
-  return <>{textures.map((texture,i)=><GoldPhotoOrb key={PHOTO_PATHS[i]} index={i} texture={texture} runtime={runtime} props={props} masters={masters}/>)}</>;
+  return <>{PHOTO_PATHS.map((path,i)=><GoldPhotoOrb key={path} index={i} runtime={runtime} props={props} masters={masters}/>)}</>;
 }
 function ChristmasStar({runtime,material}:{runtime:Runtime;material:THREE.Material}) {
   const group=useRef<THREE.Group>(null);
