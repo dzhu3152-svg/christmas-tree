@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+.claude-flow/
+/本地使用说明.md
 
 # Editor directories and files
 .vscode/*
