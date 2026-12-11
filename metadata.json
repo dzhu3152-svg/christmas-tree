@@ -1,0 +1,7 @@
+{
+  "name": "Gesture Christmas Tree",
+  "description": "A glowing particle Christmas tree controlled by hand gestures: fist to form and rotate, open palm to scatter, and finger gestures for colors, snow and fireworks.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

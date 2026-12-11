@@ -13,6 +13,7 @@ dist-ssr
 *.local
 .claude-flow/
 /本地使用说明.md
+/public/vendor/
 
 # Editor directories and files
 .vscode/*

@@ -1,59 +1,44 @@
-# 星光圣诞树 🎄
+# 手势粒子圣诞树
 
-一个由绿色粒子、粉色星尘和金色圣诞挂球组成的互动相册。
+[打开在线体验](https://dzhu3152-svg.github.io/christmas-tree/)
 
-**在线体验：https://dzhu3152-svg.github.io/christmas-tree/**
+基于 [fuguther/gesture-christmas-tree-2](https://github.com/fuguther/gesture-christmas-tree-2)（源提交 `da1b3acc1c13ad7f1b0c4eb712f0ced314bc3c75`），保留原版的粒子、辉光和手势玩法。
 
-![圣诞树预览](docs/preview.png)
+![原版发光粒子效果](docs/preview.png)
 
-## 操作
+打开网页后允许使用摄像头，将单手放在镜头前，尽量让整只手出现在画面中。
 
-- 默认是散落的星空；底部按钮可切换星空、球体和圣诞树。
-- **握拳聚成球，张开手掌聚成圣诞树。**
-- 点击金色挂球，或用食指指向后捏合，放大查看照片。
-- 放大后可使用左右按钮或方向键切换照片，按 Esc 或点击「返回场景」返回。
-- 点击「启用手势」并允许摄像头，预览会显示手指骨架、21 个关节和掌心位置。
-- 摄像头默认关闭；不启用手势也能通过鼠标和屏幕按钮体验。
+| 手势 | 效果 |
+| --- | --- |
+| 握拳 | 粒子聚成圣诞树；移动拳头控制旋转 |
+| 张开手 | 粒子爆炸散开 |
+| 伸出食指 | 切换经典圣诞、冰雪奇缘、梦幻粉紫主题 |
+| 伸出食指和中指 | 触发约 10 秒飘雪 |
+| 伸出食指、中指和无名指 | 触发多层烟花 |
 
-场景包括 51,200 个粒子和 32 颗金色挂球。识别在浏览器内完成，照片、手势模型与运行资源随网站一起提供。
+重复触发换色或烟花时，先收回手指再伸出。识别在浏览器中运行，页面不会把摄像头画面上传到服务器。手机使用支持摄像头权限的浏览器打开；若聊天软件内置浏览器无法调用摄像头，请选择“在浏览器中打开”。
 
 ## 本地运行
 
-使用 Node.js 24 或更新版本：
+安装 Node.js 24，然后运行：
 
 ```sh
 npm ci
 npm run dev
 ```
 
-macOS 也可以双击 `启动圣诞树.command`。启动后按页面提示操作。
+打开 `http://127.0.0.1:5173/`。macOS 也可双击 `启动圣诞树.command`。
 
-## 检查与构建
-
-```sh
-npm test
-npm run lint
-npm run build
-```
-
-本地默认使用网站根路径；GitHub Pages 项目路径构建：
+## 检查与发布
 
 ```sh
+npm run typecheck
 PAGES_BASE_PATH=/christmas-tree/ npm run build
+npm run preview -- --host 127.0.0.1
 ```
 
-照片与 MediaPipe 资源会自动跟随部署路径。构建结果位于 `dist/`。
+推送到 `main` 后，GitHub Actions 自动检查、构建并部署至 GitHub Pages。默认构建使用根路径；项目站通过 `PAGES_BASE_PATH` 指定子路径。
 
-## 替换照片
+MediaPipe 脚本和模型由 `predev` / `prebuild` 从锁定的 npm 包复制到 `public/vendor/`，与网页一起发布。Tailwind 样式在构建时生成，无需运行时访问 CDN。
 
-在 `public/photos/` 中替换 `top.jpg` 和 `1.jpg` 至 `31.jpg`，保持文件名即可。当前使用原仓库的示例图片。
-
-## 技术与来源
-
-- React 18、Vite、TypeScript
-- Three.js / React Three Fiber、Bloom 粒子光效
-- MediaPipe Tasks Vision 手部识别
-
-基于 [moleculemmeng020425/christmas-tree](https://github.com/moleculemmeng020425/christmas-tree) 改造，保留原仓库历史。原项目 README 标注 MIT License。手势模型与 WASM 的来源见 [public/vision/README.md](public/vision/README.md)。
-
-状态和手势逻辑、资源路径、桌面及手机界面经过测试；真人摄像头识别效果取决于设备、光线和手部是否完整入镜。
+此版本额外修复了原项目烟花颜色数组的构造错误，并补充手机布局适配、摄像头、计时器和 WebGL 资源清理。此前的照片版本保留在本仓库 Git 历史中。

@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Keep the original desktop composition; give the scene room on phones. */
+@media (max-width: 767px) {
+  .tree-overlay { padding: 12px; }
+  .tree-header { display: block; }
+  .gesture-guide {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 12px;
+  }
+  .gesture-guide h1 { font-size: 18px; line-height: 24px; }
+  .gesture-guide > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .gesture-guide > div > div { margin-top: 0; gap: 4px; }
+  .gesture-guide .text-xl { font-size: 16px; line-height: 24px; }
+  .gesture-guide > div > div:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+  .gesture-guide > div > div:last-child > div { margin-top: 0; gap: 2px; }
+  .gesture-guide > div > div:last-child > div:first-child { display: none; }
+  .tree-status { flex-direction: row; justify-content: flex-end; align-items: center; }
+  .tree-status > div { padding: 6px 8px; font-size: 9px; white-space: nowrap; }
+  .christmas-greeting { top: 60px; }
+  .christmas-greeting > div { font-size: clamp(20px, 5.5vw, 34px); line-height: 1.2; white-space: nowrap; }
+}

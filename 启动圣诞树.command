@@ -15,7 +15,7 @@ if [[ ! -x node_modules/.bin/vite ]]; then
   exit 1
 fi
 
-if curl --silent --fail --max-time 2 'http://127.0.0.1:5173/package.json' | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{process.exit(JSON.parse(s).name==="christmas-tree"?0:1)}catch{process.exit(1)}})' 2>/dev/null; then
+if curl --silent --fail --max-time 2 'http://127.0.0.1:5173/package.json' | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{process.exit(JSON.parse(s).name==="gesture-christmas-tree"?0:1)}catch{process.exit(1)}})' 2>/dev/null; then
   open 'http://127.0.0.1:5173'
   exit 0
 fi
