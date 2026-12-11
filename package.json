@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "predev": "node scripts/prepare-vendor.mjs",
-    "prebuild": "node scripts/prepare-vendor.mjs",
+    "prebuild": "npm test && node scripts/prepare-vendor.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
